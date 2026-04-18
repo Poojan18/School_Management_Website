@@ -1,0 +1,268 @@
+# ============================================================
+# Gandhi Vidhyalaya — School Management Platform
+# Project Requirements & Dependencies
+# ============================================================
+
+
+# ── SYSTEM REQUIREMENTS ──────────────────────────────────────
+Node.js          >= 18.0.0
+npm              >= 9.0.0
+MySQL            >= 8.0.0 (via XAMPP or standalone)
+Git              >= 2.x
+
+
+# ── BACKEND DEPENDENCIES ─────────────────────────────────────
+# Runtime: Node.js + Express
+# Location: /backend or /src (project root)
+
+express          ^4.18.x     # Web framework
+cors             ^2.8.x      # Cross-origin resource sharing
+helmet           ^7.x        # Security headers
+morgan           ^1.10.x     # HTTP request logger
+dotenv           ^16.x       # Environment variable loader
+
+# Authentication
+bcrypt           ^5.x        # Password hashing
+jsonwebtoken     ^9.x        # JWT token generation & verification
+
+# Database
+@prisma/client   ^5.x        # Prisma ORM client (auto-generated)
+prisma           ^5.x        # Prisma CLI (dev dependency)
+
+# Dev tools
+nodemon          ^3.x        # Auto-restart on file change (dev only)
+
+
+# ── FRONTEND DEPENDENCIES ─────────────────────────────────────
+# Runtime: React 19 + Vite
+# Location: /frontend
+
+# Core
+react            ^19.x       # UI library
+react-dom        ^19.x       # DOM renderer
+vite             ^5.x        # Build tool & dev server
+
+# Routing
+react-router-dom ^6.x        # Client-side routing
+
+# HTTP Client
+axios            ^1.x        # API calls with interceptors
+
+# Animations
+framer-motion    ^11.x       # Page transitions, micro-interactions
+                             # NOTE: Do NOT use lottie-react (React 19 incompatible)
+
+# Charts
+recharts         ^2.x        # Attendance trend charts, dashboard analytics
+
+# Styling
+tailwindcss      ^3.x        # Utility-first CSS framework
+autoprefixer     ^10.x       # CSS vendor prefixes (Tailwind dependency)
+postcss          ^8.x        # CSS processing (Tailwind dependency)
+
+
+# ── DATABASE SCHEMA MODELS ───────────────────────────────────
+# Provider: MySQL via Prisma ORM
+
+User                         # Auth accounts (ADMIN | TEACHER roles)
+Teacher                      # Staff profiles (name, email, subject)
+Attendance                   # Daily records (status, checkIn, checkOut)
+LeaveRequest                 # Leave applications with approval workflow
+Announcement                 # School-wide notices
+RegularizationRequest        # Half-day correction requests
+
+
+# ── ENVIRONMENT VARIABLES ─────────────────────────────────────
+# Backend (.env in project root or /backend)
+
+DATABASE_URL                 # mysql://USER:PASSWORD@HOST:PORT/DB_NAME
+JWT_SECRET                   # Random secret string for JWT signing
+JWT_EXPIRES_IN               # Token expiry e.g. "1d" or "7d"
+PORT                         # Backend port (default: 5000)
+NODE_ENV                     # "development" or "production"
+FRONTEND_URL                 # Frontend origin for CORS e.g. http://localhost:5173
+
+# Frontend (.env in /frontend)
+VITE_API_URL                 # Backend API base URL e.g. http://localhost:5000/api
+
+
+# ── API ROUTES ────────────────────────────────────────────────
+
+# Auth
+POST   /api/auth/login                  # Login → returns JWT
+POST   /api/auth/register-teacher       # Admin creates teacher account
+PUT    /api/auth/change-password        # Change own password
+
+# Teachers
+GET    /api/teachers                    # List all teachers
+POST   /api/teachers                    # Create teacher
+PUT    /api/teachers/:id                # Update teacher
+DELETE /api/teachers/:id                # Delete teacher
+
+# Attendance
+GET    /api/attendance                  # Admin: all attendance for a date
+POST   /api/attendance                  # Admin: bulk mark attendance
+POST   /api/attendance/clock-in         # Teacher: clock in (geofenced)
+POST   /api/attendance/clock-out        # Teacher: clock out (auto half-day if <8h)
+GET    /api/attendance/my               # Teacher: own monthly records
+GET    /api/attendance/my/today         # Teacher: today's record
+GET    /api/attendance/report           # Admin: monthly report + CSV export
+
+# Leave Requests
+GET    /api/leaves                      # List leaves (admin: all, teacher: own)
+POST   /api/leaves                      # Teacher: submit leave request
+PATCH  /api/leaves/:id/status           # Admin: approve or reject
+
+# Announcements
+GET    /api/announcements               # List announcements (role-filtered)
+POST   /api/announcements               # Admin: create announcement
+DELETE /api/announcements/:id           # Admin: delete announcement
+
+# Regularization
+GET    /api/regularization              # Admin: all requests
+GET    /api/regularization/my           # Teacher: own requests
+POST   /api/regularization              # Teacher: submit request
+PATCH  /api/regularization/:id/status   # Admin: approve (→ sets Present) or reject
+
+# Departments
+GET    /api/departments                 # List all departments
+
+# Dashboard
+GET    /api/dashboard/stats             # Admin: stats for dashboard widgets
+
+
+# ── FRONTEND PAGES ────────────────────────────────────────────
+
+# Public Website
+/                   Home page (hero, stats, about, features, testimonials, CTA)
+/about              About page
+/gallery            Gallery page
+/contact            Contact / enquiry form
+
+# Auth
+/login              Staff login (admin + teacher)
+
+# Admin Panel (protected, role: ADMIN)
+/dashboard          Dashboard (stats, charts, activity feed)
+/teachers           Teacher management (CRUD)
+/attendance         Daily attendance marking
+/attendance/report  Monthly attendance report + CSV export
+/leaves             Leave request management
+/announcements      Announcements management
+/regularization     Regularization request review
+
+# Teacher Portal (protected, role: TEACHER)
+/portal             Home tab: clock in/out, month stats, announcements
+                    Attendance tab: monthly records, regularization request
+                    Profile tab: edit profile, change password
+
+
+# ── KEY FEATURES ─────────────────────────────────────────────
+
+# Authentication
+- JWT-based auth with 1-day expiry
+- Role-based access control (ADMIN / TEACHER)
+- Password hashing with bcrypt (10 rounds)
+- Protected routes on both frontend and backend
+
+# Geofencing (Teacher Clock In/Out)
+- Browser Geolocation API
+- Haversine distance formula
+- Configurable school coordinates and radius (default: 200m)
+- Clock in/out blocked if outside school premises
+
+# Attendance Automation
+- Auto marks Half Day if worked < 8 hours on clock-out
+- Teacher can request regularization with reason
+- Admin approves → attendance updated to Present
+- Admin rejects → stays Half Day with optional remark
+
+# Admin Dashboard
+- Live stat cards (total teachers, active, pending leaves, present today)
+- 14-day attendance trend (area chart via Recharts)
+- Today's attendance donut chart
+- Recent activity feed
+- Quick action links
+
+# Monthly Report
+- Per-teacher breakdown (present/absent/half-day/on-leave)
+- Total hours worked
+- Expandable daily records per teacher
+- CSV export
+
+# UI/UX
+- Dark SaaS theme throughout admin panel
+- Framer Motion animations (page transitions, stagger reveals)
+- Mobile-first responsive design
+- Bottom tab navigation on teacher portal
+- Animated sidebar on admin panel
+- Toast notifications
+- Skeleton loaders
+- Real-time clock display
+
+
+# ── SETUP COMMANDS ────────────────────────────────────────────
+
+# Backend setup
+npm install
+npx prisma db push
+npx prisma generate
+node -e "import('./src/controllers/authController.js')"  # verify imports
+npm run dev
+
+# Frontend setup
+cd frontend
+npm install
+npm run dev
+
+# Database seed (creates admin + sample teachers)
+npm run db:seed
+
+# Default credentials after seed
+Admin:   admin@gandhividhyalaya.in  /  Admin@123
+Teacher: (created via /api/auth/register-teacher endpoint)
+
+
+# ── DEPLOYMENT ───────────────────────────────────────────────
+
+# Frontend → Cloudflare Pages
+Build command:   npm run build
+Output dir:      dist
+Root dir:        frontend
+Env var:         VITE_API_URL=https://your-backend-url/api
+
+# Backend → Local with Cloudflare Tunnel (current setup)
+Run tunnel:      cloudflared tunnel --url http://localhost:5000
+Update:          VITE_API_URL in Cloudflare Pages env vars
+
+# Future backend hosting options
+- Render.com (free tier, Node.js support)
+- Railway.app (free tier, supports Node + MySQL)
+- AWS EC2 / DigitalOcean (paid, production-grade)
+
+# Database (current: local XAMPP MySQL)
+Future options:
+- Railway MySQL (free tier: 500MB)
+- PlanetScale (free tier, MySQL-compatible)
+- AWS RDS MySQL (paid)
+
+
+# ── KNOWN LIMITATIONS (current dev state) ────────────────────
+- Geofence uses placeholder coordinates (update SCHOOL_LAT/LNG in TeacherPortal.jsx)
+- FULL_DAY_MINUTES set to test value — change back to 480 for production
+- No email notifications (leave approval, regularization decision)
+- No file upload for teacher profile photos
+- No student management module (future scope)
+- No fee management (future scope)
+- No timetable/schedule module (future scope)
+
+
+# ── FUTURE SCOPE ─────────────────────────────────────────────
+- Student management (admissions, profiles, grades)
+- Fee collection and tracking
+- Timetable / class schedule
+- Parent portal
+- SMS / email notifications
+- Mobile app (React Native)
+- Cloud database migration
+- CI/CD pipeline
