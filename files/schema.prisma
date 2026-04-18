@@ -1,0 +1,217 @@
+// ============================================================
+// Prisma Schema — Gandhi Vidhyalaya School Management
+// Database: MySQL (local XAMPP)
+// ============================================================
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+// ─────────────────────────────────────────────
+// ENUMS
+// ─────────────────────────────────────────────
+
+enum Role {
+  admin
+  teacher
+}
+
+enum TeacherStatus {
+  active
+  inactive
+  on_leave
+}
+
+enum AttendanceStatus {
+  present
+  absent
+  half_day
+  on_leave
+}
+
+enum LeaveType {
+  sick
+  casual
+  earned
+  maternity
+  other
+}
+
+enum LeaveStatus {
+  pending
+  approved
+  rejected
+}
+
+enum AnnouncementPriority {
+  low
+  normal
+  high
+  urgent
+}
+
+enum TargetRole {
+  all
+  admin
+  teacher
+}
+
+// ─────────────────────────────────────────────
+// DEPARTMENT
+// ─────────────────────────────────────────────
+
+model Department {
+  id        String    @id @default(uuid())
+  name      String    @unique
+  teachers  Teacher[]
+  createdAt DateTime  @default(now()) @map("created_at")
+
+  @@map("departments")
+}
+
+// ─────────────────────────────────────────────
+// TEACHER
+// ─────────────────────────────────────────────
+
+model Teacher {
+  id           String        @id @default(uuid())
+  fullName     String        @map("full_name")
+  email        String        @unique
+  phone        String?
+  subject      String?
+  employeeId   String?       @unique @map("employee_id")
+  joiningDate  DateTime?     @map("joining_date") @db.Date
+  dateOfBirth  DateTime?     @map("date_of_birth") @db.Date
+  address      String?       @db.Text
+  photoUrl     String?       @map("photo_url")
+  status       TeacherStatus @default(active)
+  departmentId String?       @map("department_id")
+
+  department     Department?    @relation(fields: [departmentId], references: [id])
+  user           User?
+  attendance     Attendance[]
+  leaveRequests  LeaveRequest[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("teachers")
+}
+
+// ─────────────────────────────────────────────
+// USER (Auth)
+// ─────────────────────────────────────────────
+
+model User {
+  id           String   @id @default(uuid())
+  email        String   @unique
+  passwordHash String   @map("password_hash")
+  role         Role     @default(teacher)
+  teacherId    String?  @unique @map("teacher_id")
+  isActive     Boolean  @default(true) @map("is_active")
+
+  teacher       Teacher?       @relation(fields: [teacherId], references: [id])
+  markedAttendance Attendance[] @relation("MarkedBy")
+  approvedLeaves   LeaveRequest[] @relation("ApprovedBy")
+  announcements    Announcement[]
+  activityLogs     ActivityLog[]
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("users")
+}
+
+// ─────────────────────────────────────────────
+// ATTENDANCE
+// ─────────────────────────────────────────────
+
+model Attendance {
+  id        String           @id @default(uuid())
+  teacherId String           @map("teacher_id")
+  date      DateTime         @db.Date
+  status    AttendanceStatus @default(present)
+  checkIn   String?          @map("check_in")   // stored as "HH:MM"
+  checkOut  String?          @map("check_out")
+  remarks   String?
+  markedById String?         @map("marked_by_id")
+
+  teacher  Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  markedBy User?   @relation("MarkedBy", fields: [markedById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@unique([teacherId, date])   // one record per teacher per day
+  @@map("attendance")
+}
+
+// ─────────────────────────────────────────────
+// LEAVE REQUESTS
+// ─────────────────────────────────────────────
+
+model LeaveRequest {
+  id              String      @id @default(uuid())
+  teacherId       String      @map("teacher_id")
+  leaveType       LeaveType   @map("leave_type")
+  fromDate        DateTime    @map("from_date") @db.Date
+  toDate          DateTime    @map("to_date") @db.Date
+  totalDays       Int         @map("total_days")
+  reason          String      @db.Text
+  status          LeaveStatus @default(pending)
+  approvedById    String?     @map("approved_by_id")
+  approvedAt      DateTime?   @map("approved_at")
+  rejectionReason String?     @map("rejection_reason") @db.Text
+
+  teacher    Teacher @relation(fields: [teacherId], references: [id], onDelete: Cascade)
+  approvedBy User?   @relation("ApprovedBy", fields: [approvedById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+  updatedAt DateTime @updatedAt @map("updated_at")
+
+  @@map("leave_requests")
+}
+
+// ─────────────────────────────────────────────
+// ANNOUNCEMENTS
+// ─────────────────────────────────────────────
+
+model Announcement {
+  id          String               @id @default(uuid())
+  title       String
+  content     String               @db.Text
+  priority    AnnouncementPriority @default(normal)
+  targetRole  TargetRole           @default(all) @map("target_role")
+  isPinned    Boolean              @default(false) @map("is_pinned")
+  expiresAt   DateTime?            @map("expires_at")
+  createdById String?              @map("created_by_id")
+
+  createdBy User? @relation(fields: [createdById], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("announcements")
+}
+
+// ─────────────────────────────────────────────
+// ACTIVITY LOG
+// ─────────────────────────────────────────────
+
+model ActivityLog {
+  id          String   @id @default(uuid())
+  actorId     String?  @map("actor_id")
+  action      String                        // e.g. TEACHER_CREATED, LEAVE_APPROVED
+  targetTable String?  @map("target_table")
+  targetId    String?  @map("target_id")
+  metadata    Json?                         // flexible extra data
+
+  actor User? @relation(fields: [actorId], references: [id])
+
+  createdAt DateTime @default(now()) @map("created_at")
+
+  @@map("activity_log")
+}

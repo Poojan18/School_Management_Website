@@ -1,0 +1,83 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id        Int      @id @default(autoincrement())
+  email     String   @unique
+  password  String
+  role      Role     @default(ADMIN)
+  teacherId Int?     @unique
+  teacher   Teacher? @relation(fields: [teacherId], references: [id])
+  createdAt DateTime @default(now())
+}
+
+model Teacher {
+  id                     Int                     @id @default(autoincrement())
+  name                   String
+  email                  String                  @unique
+  subject                String
+  createdAt              DateTime                @default(now())
+  attendances            Attendance[]
+  leaveRequests          LeaveRequest[]
+  regularizationRequests RegularizationRequest[]
+  user                   User?
+}
+
+
+model Attendance {
+  id                    Int                    @id @default(autoincrement())
+  teacher               Teacher                @relation(fields: [teacherId], references: [id])
+  teacherId             Int
+  date                  DateTime
+  status                String                 @default("present")
+  checkIn               String?
+  checkOut              String?
+  createdAt             DateTime               @default(now())
+  regularization        RegularizationRequest?
+
+  @@unique([teacherId, date])
+}
+
+model Announcement {
+  id        Int      @id @default(autoincrement())
+  title     String
+  content   String
+  createdAt DateTime @default(now())
+}
+
+model LeaveRequest {
+  id              Int      @id @default(autoincrement())
+  teacher         Teacher  @relation(fields: [teacherId], references: [id])
+  teacherId       Int
+  leaveType       String
+  fromDate        DateTime
+  toDate          DateTime
+  reason          String
+  status          String   @default("pending")
+  rejectionReason String?  // ← add this
+  createdAt       DateTime @default(now())
+}
+
+model RegularizationRequest {
+  id           Int        @id @default(autoincrement())
+  teacher      Teacher    @relation(fields: [teacherId], references: [id])
+  teacherId    Int
+  attendance   Attendance @relation(fields: [attendanceId], references: [id])
+  attendanceId Int        @unique
+  reason       String
+  status       String     @default("pending")
+  adminRemark  String?
+  createdAt    DateTime   @default(now())
+  updatedAt    DateTime   @updatedAt
+}
+
+enum Role {
+  ADMIN
+  TEACHER
+}
